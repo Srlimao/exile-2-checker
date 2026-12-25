@@ -25,7 +25,19 @@ export class ConfigStore {
     let contents: string | null = null;
     try {
       contents = await fs.readFile(this.cfgPath, "utf8");
-    } catch {}
+    } catch {
+      const legacyPath = path.join(
+        app.getPath("appData"),
+        "exiled-exchange-2",
+        "apt-data",
+        "config.json",
+      );
+      try {
+        contents = await fs.readFile(legacyPath, "utf8");
+        await fs.mkdir(path.dirname(this.cfgPath), { recursive: true });
+        await fs.writeFile(this.cfgPath, contents, "utf8");
+      } catch {}
+    }
     return contents;
   }
 

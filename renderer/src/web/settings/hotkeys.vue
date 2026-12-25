@@ -37,6 +37,7 @@ import {
 } from "./utils";
 import { PriceCheckWidget, DelveGridWidget } from "@/web/overlay/interfaces";
 import { ItemCheckWidget } from "../item-check/widget.js";
+import type { TriageScanWidget } from "../triage-scan/widget";
 
 import UiRadio from "@/web/ui/UiRadio.vue";
 import HotkeysGeneric, { HotkeySchema } from "../settings/HotkeysGeneric.vue";
@@ -54,6 +55,10 @@ const hotkeys = computed<HotkeySchema[]>(() => {
   )!;
   const delveGridWidget = findWidget<DelveGridWidget>(
     "delve-grid",
+    props.config,
+  )!;
+  const triageScanWidget = findWidget<TriageScanWidget>(
+    "triage-scan",
     props.config,
   )!;
   return [
@@ -89,6 +94,20 @@ const hotkeys = computed<HotkeySchema[]>(() => {
     {
       translationKey: "settings.delve_grid",
       config: _configModelValue(delveGridWidget, "toggleKey"),
+    },
+    {
+      translationKey: "triage_scan.name",
+      items: [
+        {
+          translationKey: "triage_scan.toggle_key",
+          config: _configModelValue(triageScanWidget, "toggleKey"),
+        },
+        {
+          translationKey: "triage_scan.hold_key",
+          config: _configModelValue(triageScanWidget, "holdKey"),
+          singleKey: true,
+        },
+      ],
     },
   ];
 });

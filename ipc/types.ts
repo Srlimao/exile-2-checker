@@ -13,6 +13,16 @@ export interface HostConfig {
   libraryOutputPath: string | null;
   initialDelay: number;
   hideOverlayOnBlur: boolean;
+  triageScan: {
+    holdKey: string | null;
+    probeIntervalMs: number;
+    settleMs: number;
+    minMovePx: number;
+    gamepadAutoPoll: boolean;
+    gamepadPollMs: number;
+    autoEnableInHideout: boolean;
+    autoEnableInTown: boolean;
+  };
 }
 
 export interface ShortcutAction {
@@ -40,6 +50,9 @@ export interface ShortcutAction {
         type: "toggle-overlay";
       }
     | {
+        type: "toggle-triage-scan";
+      }
+    | {
         type: "paste-in-chat";
         text: string;
         send: boolean;
@@ -51,7 +64,7 @@ export interface ShortcutAction {
 
 export type UpdateInfo =
   | {
-      state: "initial" | "checking-for-update";
+      state: "initial" | "checking-for-update" | "disabled";
     }
   | {
       state: "update-available";
@@ -95,7 +108,10 @@ export type IpcEvent =
   | IpcConfigChanged
   | IpcUserAction
   | IpcWriteToFile
-  | IpcReparseLog;
+  | IpcReparseLog
+  | IpcTriageScanState
+  | IpcTriageProbeEmpty
+  | IpcTriageCursorMove;
 
 export type IpcEventPayload<
   Name extends IpcEvent["name"],
@@ -188,6 +204,7 @@ type IpcItemText = Event<
     item?: unknown;
     position: { x: number; y: number };
     focusOverlay: boolean;
+    probeSource?: "mouse" | "gamepad";
   }
 >;
 
@@ -210,6 +227,32 @@ type IpcGameLog = Event<
 
 type IpcReparseLog = Event<"CLIENT->MAIN::re-parse-log">;
 
+type IpcTriageScanState = Event<
+  "MAIN->CLIENT::triage-scan-state",
+  {
+    active: boolean;
+    holdActive?: boolean;
+    paused: boolean;
+    pauseReason?: "focus-lost" | "overlay-active";
+    inHideout?: boolean;
+    zone?: string;
+  }
+>;
+
+type IpcTriageProbeEmpty = Event<
+  "MAIN->CLIENT::triage-probe-empty",
+  {
+    position: { x: number; y: number };
+  }
+>;
+
+type IpcTriageCursorMove = Event<
+  "MAIN->CLIENT::triage-cursor-move",
+  {
+    position: { x: number; y: number };
+  }
+>;
+
 type IpcUpdaterState = Event<"MAIN->CLIENT::updater-state", UpdateInfo>;
 
 // Hotkeyable actions are defined in `ShortcutAction`.
@@ -219,10 +262,14 @@ type IpcUserAction = Event<
   | {
       action: "check-for-update" | "update-and-restart" | "quit";
     }
-  | {
-      action: "stash-search";
-      text: string;
-    }
+    | {
+        action: "stash-search";
+        text: string;
+      }
+    | {
+        action: "set-triage-scan";
+        active: boolean;
+      }
 >;
 
 type IpcWriteToFile = Event<

@@ -24,6 +24,13 @@ export class AppUpdater {
   }
 
   constructor(private server: ServerEvents) {
+    autoUpdater.setFeedURL({
+      provider: "github",
+      owner: "Srlimao",
+      repo: "exile-2-checker",
+      releaseType: "release",
+    });
+
     setInterval(this.check, 16 * 60 * 60 * 1000);
 
     this.server.onEventAnyClient("CLIENT->MAIN::user-action", ({ action }) => {
@@ -63,7 +70,6 @@ export class AppUpdater {
     autoUpdater.on("update-downloaded", (info: { version: string }) => {
       this.info = { state: "update-downloaded", version: info.version };
     });
-    // on('download-progress') https://github.com/electron-userland/electron-builder/issues/2521
   }
 
   checkAtStartup() {

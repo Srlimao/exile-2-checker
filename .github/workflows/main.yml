@@ -1,4 +1,4 @@
-name: Build
+name: Build & Release
 
 on:
   push:
@@ -8,57 +8,179 @@ on:
       - '**'
     paths-ignore:
       - 'docs/**'
-      - README.md
+      - 'README.md'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump type (auto uses Conventional Commits)'
+        type: choice
+        default: 'auto'
+        options:
+          - 'auto'
+          - 'patch'
+          - 'minor'
+          - 'major'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.meta.outputs.should_release }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      bump: ${{ steps.meta.outputs.bump }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          INPUT_BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+
+          HEAD_SUBJECT="$(git log -1 --pretty=%s)"
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$HEAD_SUBJECT" == chore\(release\):* || "$HEAD_SUBJECT" == *"[skip ci]"* || "$ACTOR" == "github-actions[bot]" ]]; then
+              echo "Skipping release for automated/skip-ci commit: $HEAD_SUBJECT"
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$INPUT_BUMP" && "$INPUT_BUMP" != "auto" ]]; then
+            BUMP="$INPUT_BUMP"
+          else
+            LAST_TAG="$(git describe --tags --abbrev=0 --match "v*" 2>/dev/null || true)"
+            if [[ -z "$LAST_TAG" ]]; then
+              echo "No existing v* tag found; inspecting only HEAD commit for first release."
+              COMMIT_LOG="$(git log -1 --format="%s%n%b")"
+            else
+              echo "Inspecting commits since ${LAST_TAG}."
+              COMMIT_LOG="$(git log "${LAST_TAG}..HEAD" --format="%s%n%b")"
+            fi
+
+            BUMP="$(COMMIT_LOG="$COMMIT_LOG" node -e '
+              const log = process.env.COMMIT_LOG || "";
+              if (/^BREAKING[ -]CHANGE:/m.test(log) || /^[a-z]+(?:\([^)]+\))?!:/m.test(log)) {
+                console.log("major");
+              } else if (/^feat(?:\([^)]+\))?:/m.test(log)) {
+                console.log("minor");
+              } else {
+                console.log("patch");
+              }
+            ')"
+          fi
+
+          echo "Selected version bump: ${BUMP}"
+
+          cd main
+          npm version "$BUMP" --no-git-tag-version
+          cd ..
+
+          VERSION="$(node -p "require('./main/package.json').version")"
+          TAG="v${VERSION}"
+
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::Tag ${TAG} already exists!"
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add main/package.json main/package-lock.json
+          git commit -m "chore(release): ${TAG} [skip ci]"
+          git tag -a "${TAG}" -m "Release ${TAG}"
+          git push origin HEAD:master
+          git push origin "${TAG}"
+
+          gh release create "${TAG}" \
+            --draft \
+            --title "Exile 2 Checker ${TAG}" \
+            --generate-notes
+
+          {
+            echo "should_release=true"
+            echo "version=${VERSION}"
+            echo "tag=${TAG}"
+            echo "bump=${BUMP}"
+          } >> "$GITHUB_OUTPUT"
+
   renderer:
+    needs: prepare-release
+    if: needs.prepare-release.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
-    - uses: actions/setup-node@v6
-      with:
-        node-version: 24
-    - run: npm ci
-      working-directory: ./renderer
-    - run: npm run lint
-      working-directory: ./renderer
-    - run: npm run build
-      working-directory: ./renderer
-    - uses: actions/upload-artifact@v7
-      with:
-        name: renderer-dist
-        path: ./renderer/dist
-        retention-days: 1
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare-release.outputs.tag }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: ./renderer
+      - run: npm run check-types
+        working-directory: ./renderer
+      - run: npm run lint
+        working-directory: ./renderer
+      - run: npx vitest run
+        working-directory: ./renderer
+      - run: npm run build
+        working-directory: ./renderer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: renderer-dist
+          path: ./renderer/dist
+          retention-days: 1
 
   package:
-    needs: renderer
-    strategy:
-      matrix:
-        os: [windows-2025, ubuntu-22.04, macos-15]
-    runs-on: ${{ matrix.os }}
+    needs: [prepare-release, renderer]
+    runs-on: windows-2025
     steps:
-    - uses: actions/checkout@v6
-    - uses: actions/setup-node@v6
-      with:
-        node-version: 24
-    - uses: actions/download-artifact@v8
-      with:
-        name: renderer-dist
-        path: ./renderer/dist
-    - run: npm ci
-      working-directory: ./main
-    - run: npm run build
-      working-directory: ./main
-    - run: npm run package "--" -p onTagOrDraft
-      working-directory: ./main
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    - name: Hash
-      if: ${{ startsWith(matrix.os, 'windows') }}
-      run: type .\main\dist\latest.yml
-    - name: Hash
-      if: ${{ startsWith(matrix.os, 'ubuntu') }}
-      run: cat ./main/dist/latest-linux.yml
-    - name: Hash
-      if: ${{ startsWith(matrix.os, 'macos') }}
-      run: cat ./main/dist/latest-mac.yml
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare-release.outputs.tag }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: renderer-dist
+          path: ./renderer/dist
+      - run: npm ci
+        working-directory: ./main
+      - run: npm run build
+        working-directory: ./main
+      - run: npx electron-builder build --win --publish always
+        working-directory: ./main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Print latest.yml
+        run: Get-Content .\main\dist\latest.yml
+
+  publish-release:
+    needs: [prepare-release, package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: gh release edit "$TAG" --draft=false --latest

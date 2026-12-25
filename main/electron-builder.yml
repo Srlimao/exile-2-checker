@@ -1,6 +1,10 @@
+appId: "com.srlimao.exile-2-checker"
 publish:
-  - "github"
-productName: "Exiled Exchange 2"
+  - provider: github
+    owner: Srlimao
+    repo: exile-2-checker
+    releaseType: release
+productName: "Exile 2 Checker"
 npmRebuild: false
 toolsets:
   appimage: 1.0.3

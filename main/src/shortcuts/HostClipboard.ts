@@ -12,6 +12,9 @@ const RESTORE_AFTER = 120;
 
 export class HostClipboard {
   private pollPromise?: Promise<string>;
+  private activePollTimer?: NodeJS.Timeout;
+  private activePollReject?: (err: Error) => void;
+  private isLowPriorityPoll = false;
   private elapsed = 0;
   private shouldRestore = false;
   private initialDelay = POLL_DELAY;
@@ -28,11 +31,34 @@ export class HostClipboard {
     this.shouldRestore = restoreClipboard;
   }
 
-  async readItemText(): Promise<string> {
-    this.elapsed = 0;
+  async readItemText(opts?: {
+    pollLimit?: number;
+    silent?: boolean;
+    skipRestore?: boolean;
+    lowPriority?: boolean;
+  }): Promise<string> {
+    const lowPriority = Boolean(opts?.lowPriority);
     if (this.pollPromise) {
-      return await this.pollPromise;
+      if (!lowPriority && this.isLowPriorityPoll) {
+        if (this.activePollTimer) {
+          clearTimeout(this.activePollTimer);
+          this.activePollTimer = undefined;
+        }
+        const rejectPrev = this.activePollReject;
+        this.activePollReject = undefined;
+        this.isLowPriorityPoll = false;
+        this.pollPromise = undefined;
+        rejectPrev?.(new Error("Preempted by user action"));
+      } else {
+        this.elapsed = 0;
+        return await this.pollPromise;
+      }
     }
+
+    this.elapsed = 0;
+    const pollLimit = opts?.pollLimit ?? POLL_LIMIT;
+    const silent = Boolean(opts?.silent);
+    const shouldRestore = this.shouldRestore && !opts?.skipRestore;
 
     let textBefore = clipboard.readText();
     if (isPoeItem(textBefore)) {
@@ -49,34 +75,45 @@ export class HostClipboard {
       clipboard.writeText(`__EE2_FORCE_EMPTY_${Date.now()}`);
     }
 
+    this.isLowPriorityPoll = lowPriority;
     this.pollPromise = new Promise((resolve, reject) => {
+      this.activePollReject = reject;
+      const finish = () => {
+        if (this.activePollTimer) {
+          clearTimeout(this.activePollTimer);
+          this.activePollTimer = undefined;
+        }
+        this.activePollReject = undefined;
+        this.isLowPriorityPoll = false;
+        this.pollPromise = undefined;
+      };
       const poll = () => {
         const textAfter = clipboard.readText();
 
         if (isPoeItem(textAfter)) {
-          if (this.shouldRestore) {
+          if (shouldRestore) {
             clipboard.writeText(textBefore);
           }
-          this.pollPromise = undefined;
+          finish();
           resolve(textAfter);
         } else {
           this.elapsed += POLL_DELAY;
-          if (this.elapsed < POLL_LIMIT) {
-            setTimeout(poll, POLL_DELAY);
+          if (this.elapsed < pollLimit) {
+            this.activePollTimer = setTimeout(poll, POLL_DELAY);
           } else {
-            if (this.shouldRestore) {
+            if (shouldRestore) {
               clipboard.writeText(textBefore);
             }
-            this.pollPromise = undefined;
+            finish();
 
-            if (!isPoeItem(textAfter)) {
+            if (!silent && !isPoeItem(textAfter)) {
               this.logger.write("warn [ClipboardPoller] No item text found.");
             }
             reject(new Error("Reading clipboard timed out"));
           }
         }
       };
-      setTimeout(poll, this.initialDelay);
+      this.activePollTimer = setTimeout(poll, this.initialDelay);
     });
 
     return await this.pollPromise;
@@ -107,7 +144,7 @@ export class HostClipboard {
   }
 }
 
-function isPoeItem(text: string) {
+export function isPoeItem(text: string) {
   return LANGUAGE_DETECTOR.find(
     ({ firstLine, uncutSkillGemLine }) =>
       text.startsWith(firstLine) || text.startsWith(uncutSkillGemLine),

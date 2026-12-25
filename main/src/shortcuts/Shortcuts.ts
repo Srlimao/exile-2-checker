@@ -8,8 +8,9 @@ import {
 import { typeInChat, stashSearch } from "./text-box";
 import { WidgetAreaTracker } from "../windowing/WidgetAreaTracker";
 import { HostClipboard } from "./HostClipboard";
+import { TriageScanner } from "./TriageScanner";
 import { OcrWorker } from "../vision/link-main";
-import type { ShortcutAction } from "../../../ipc/types";
+import type { HostConfig, ShortcutAction } from "../../../ipc/types";
 import type { Logger } from "../RemoteLogger";
 import type { OverlayWindow } from "../windowing/OverlayWindow";
 import type { GameWindow } from "../windowing/GameWindow";
@@ -27,6 +28,7 @@ export class Shortcuts {
   private logKeys = false;
   private areaTracker: WidgetAreaTracker;
   private clipboard: HostClipboard;
+  private triageScanner: TriageScanner;
 
   static async create(
     logger: Logger,
@@ -57,6 +59,19 @@ export class Shortcuts {
   ) {
     this.areaTracker = new WidgetAreaTracker(server, overlay);
     this.clipboard = new HostClipboard(logger);
+    this.triageScanner = new TriageScanner(
+      logger,
+      overlay,
+      poeWindow,
+      server,
+      this.clipboard,
+      (pressedModKeys?: string[]) => {
+        pressKeysToCopyItemText(
+          pressedModKeys ?? [],
+          this.gameConfig.showModsKey,
+        );
+      },
+    );
 
     this.poeWindow.on("active-change", (isActive) => {
       process.nextTick(() => {
@@ -73,6 +88,8 @@ export class Shortcuts {
     this.server.onEventAnyClient("CLIENT->MAIN::user-action", (e) => {
       if (e.action === "stash-search") {
         stashSearch(e.text, this.clipboard, this.overlay);
+      } else if (e.action === "set-triage-scan") {
+        this.triageScanner.setActive(e.active);
       }
     });
 
@@ -105,6 +122,13 @@ export class Shortcuts {
 
   updateDelay(delay: number) {
     this.clipboard.updateDelay(delay);
+  }
+
+  updateTriageOptions(
+    opts: HostConfig["triageScan"],
+    clientLogPath?: string | null,
+  ) {
+    this.triageScanner.updateOptions(opts, clientLogPath);
   }
 
   updateActions(
@@ -191,6 +215,8 @@ export class Shortcuts {
           if (entry.action.type === "toggle-overlay") {
             this.areaTracker.removeListeners();
             this.overlay.toggleActiveState();
+          } else if (entry.action.type === "toggle-triage-scan") {
+            this.triageScanner.toggle();
           } else if (entry.action.type === "paste-in-chat") {
             typeInChat(entry.action.text, entry.action.send, this.clipboard);
           } else if (entry.action.type === "trigger-event") {
@@ -202,6 +228,7 @@ export class Shortcuts {
             stashSearch(entry.action.text, this.clipboard, this.overlay);
           } else if (entry.action.type === "copy-item") {
             const { action } = entry;
+            this.triageScanner.suspendFor(750);
 
             const pressPosition = screen.getCursorScreenPoint();
 

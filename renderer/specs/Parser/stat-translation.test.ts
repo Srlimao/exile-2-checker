@@ -365,4 +365,133 @@ describe("tryParseTranslation", () => {
     expect(data.STAT_BY_MATCH_STR_V2).toHaveBeenCalled();
     expect(data.TRADE_STAT_BY_MATCH_STR).toHaveBeenCalledOnce();
   });
+
+  it("should match PT signed negated waystone mod (-#%)", () => {
+    const ptRecoveryStat = {
+      ref: "Players have #% less Recovery Rate of Life and Energy Shield",
+      better: 1,
+      matchers: [
+        {
+          string:
+            "Jogadores têm +#% de recuperação de vida e de escudo de energia",
+        },
+        {
+          string:
+            "Jogadores têm -#% de recuperação de vida e de escudo de energia",
+          negate: true,
+        },
+      ],
+      trade: {
+        ids: {
+          explicit: ["explicit.stat_4181072906"],
+        },
+      },
+      fromAreaMods: true,
+      id: "map_player_life_and_es_recovery_speed_+%_final",
+    } as data.Stat;
+
+    vi.mocked(data.STAT_BY_MATCH_STR_V2).mockImplementation((name) => {
+      if (
+        name ===
+        "Jogadores têm -#% de recuperação de vida e de escudo de energia"
+      ) {
+        return ptRecoveryStat;
+      }
+      return undefined;
+    });
+    vi.mocked(data.TRADE_STAT_BY_MATCH_STR).mockReturnValue(undefined);
+
+    const result = __testExports.tryParseTranslation(
+      {
+        string:
+          "Jogadores têm -36(40-36)% de recuperação de vida e de escudo de energia",
+        unscalable: false,
+      },
+      ModifierType.Explicit,
+      {},
+    );
+
+    expect(result).toBeDefined();
+    expect(result?.stat).toBe(ptRecoveryStat);
+    expect(result?.translation.negate).toBe(true);
+    expect(result?.roll?.value).toBe(-36);
+    expect(result?.roll?.min).toBe(-40);
+    expect(result?.roll?.max).toBe(-36);
+    expect(result?.roll?.legacy).toBeFalsy();
+  });
+
+  it("should match PT signed positive waystone mod with U+3164 (+#%)", () => {
+    const ptLifeStat = {
+      ref: "#% more Monster Life",
+      better: 1,
+      matchers: [
+        { string: "\u3164+#% de vida de monstro" },
+        { string: "\u3164-#% de vida de monstro", negate: true },
+      ],
+      trade: {
+        ids: {
+          explicit: ["explicit.stat_2306002879"],
+        },
+      },
+      fromAreaMods: true,
+      id: "map_monsters_life_+%_final",
+    } as data.Stat;
+
+    vi.mocked(data.STAT_BY_MATCH_STR_V2).mockImplementation((name) => {
+      if (name === "\u3164+#% de vida de monstro") return ptLifeStat;
+      return undefined;
+    });
+    vi.mocked(data.TRADE_STAT_BY_MATCH_STR).mockReturnValue(undefined);
+
+    const result = __testExports.tryParseTranslation(
+      {
+        string: "\u3164+45(40-50)% de vida de monstro",
+        unscalable: false,
+      },
+      ModifierType.Explicit,
+      {},
+    );
+
+    expect(result).toBeDefined();
+    expect(result?.stat).toBe(ptLifeStat);
+    expect(result?.roll?.value).toBe(45);
+    expect(result?.roll?.min).toBe(40);
+    expect(result?.roll?.max).toBe(50);
+  });
+
+  it("should match EN mid-string signed placeholder (+#)", () => {
+    const grenadeStat = {
+      ref: "Grenade Skills have +# Cooldown Use",
+      better: 1,
+      matchers: [
+        { string: "Grenade Skills have +# Cooldown Use" },
+        { string: "Grenade Skills have +# Cooldown Uses" },
+      ],
+      trade: {
+        ids: {
+          explicit: ["explicit.stat_123456"],
+        },
+      },
+      id: "grenade_cooldown_uses",
+    } as data.Stat;
+
+    vi.mocked(data.STAT_BY_MATCH_STR_V2).mockImplementation((name) => {
+      if (name === "Grenade Skills have +# Cooldown Use") return grenadeStat;
+      return undefined;
+    });
+    vi.mocked(data.TRADE_STAT_BY_MATCH_STR).mockReturnValue(undefined);
+
+    const result = __testExports.tryParseTranslation(
+      {
+        string: "Grenade Skills have +1 Cooldown Use",
+        unscalable: false,
+      },
+      ModifierType.Explicit,
+      {},
+    );
+
+    expect(result).toBeDefined();
+    expect(result?.stat).toBe(grenadeStat);
+    expect(result?.roll?.value).toBe(1);
+  });
 });

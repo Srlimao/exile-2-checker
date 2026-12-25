@@ -8,6 +8,7 @@
       v-if="'value' in schema.config"
       v-model="schema.config.value"
       class="w-48"
+      :single-key="schema.singleKey"
       :required="schema.required"
     />
     <div
@@ -54,6 +55,7 @@ export interface HotkeySchema {
         readonly modKey: { value: string | null };
         readonly nonModKey: { value: string | null };
       };
+  readonly singleKey?: boolean;
   readonly required?: boolean;
 }
 

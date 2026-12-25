@@ -278,7 +278,9 @@
     "downloads_page": "Open the Downloads page",
     "installed_on_exit": "It will be installed automatically on exit",
     "download_manually": "You can download it from GitHub",
-    "download_disabled": "You have disabled automatic updates download"
+    "download_disabled": "You have disabled automatic updates download",
+    "disabled_title": "Automatic updates are disabled",
+    "disabled_desc": "Custom build — pull upstream updates manually"
   },
   "widget_menu": {
     "add": "add widget…",
@@ -525,5 +527,13 @@
     "save": "Save",
     "confirm": "Confirm",
     "clear": "Clear Saved"
+  },
+  "triage_scan": {
+    "name": "Quick Triage",
+    "toggle_key": "Auto Checker Toggle",
+    "toggle_hint": "Press to start/stop auto-checking hovered items & waystones (Esc stops it).",
+    "hold_key": "Hold Checker",
+    "hold_hint": "Hold a single key (e.g. Alt) to run one check and keep showing until released.",
+    "presets": "Quick presets:"
   }
 }

@@ -28,3 +28,20 @@ docs/.vitepress/dist
 docs/.vitepress/cache
 
 *.bin
+
+# AI agents and rules
+AGENTS.md
+AGENT.md
+CLAUDE.md
+GEMINI.md
+.agents/
+.agent/
+.claude/
+.gemini/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.clinerules
+.roo/
+.github/copilot-instructions.md

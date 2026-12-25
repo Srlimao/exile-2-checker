@@ -92,8 +92,11 @@ let tray: AppTray;
     setTimeout(
       async () => {
         const overlay = new OverlayWindow(eventPipe, logger, poeWindow);
-        // eslint-disable-next-line no-new
-        new OverlayVisibility(eventPipe, overlay, gameConfig);
+        const overlayVisibility = new OverlayVisibility(
+          eventPipe,
+          overlay,
+          gameConfig,
+        );
         const shortcuts = await Shortcuts.create(
           logger,
           overlay,
@@ -117,6 +120,10 @@ let tray: AppTray;
               cfg.language,
             );
             shortcuts.updateDelay(cfg.initialDelay);
+            shortcuts.updateTriageOptions(cfg.triageScan, cfg.clientLog);
+            overlayVisibility.setSuppressAltHide(
+              cfg.triageScan.holdKey === "Alt",
+            );
             gameLogWatcher.restart(cfg.clientLog ?? "", cfg.readClientLog);
             gameConfig.readConfig(cfg.gameConfig ?? "");
             appUpdater.checkAtStartup();

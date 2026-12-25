@@ -22,22 +22,38 @@ const props = defineProps<{
 
 const parts = computed(() => {
   const res = [] as Array<{ text: string; placeholder?: boolean }>;
-  props.text.split(/(?<![#])[+-]?[#]/gm).forEach((text, idx, parts) => {
-    if (text !== "") {
-      res.push({ text });
+  const regex = /(?<![#])([+-])?#/gm;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(props.text)) !== null) {
+    if (match.index > lastIndex) {
+      res.push({ text: props.text.slice(lastIndex, match.index) });
     }
-    if (idx !== parts.length - 1) {
-      if (props.roll == null) {
-        console.log("No roll provided");
-        res.push({ text: "#" });
-      } else {
-        res.push({
-          text: String(props.roll),
-          placeholder: true,
-        });
-      }
+    const sign = match[1] ?? "";
+    if (props.roll == null) {
+      console.log("No roll provided");
+      res.push({ text: `${sign}#` });
+    } else if (sign === "-") {
+      res.push({
+        text: props.roll < 0 ? String(props.roll) : `-${props.roll}`,
+        placeholder: true,
+      });
+    } else if (sign === "+") {
+      res.push({
+        text: props.roll < 0 ? String(props.roll) : `+${props.roll}`,
+        placeholder: true,
+      });
+    } else {
+      res.push({
+        text: String(props.roll),
+        placeholder: true,
+      });
     }
-  });
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < props.text.length) {
+    res.push({ text: props.text.slice(lastIndex) });
+  }
   return res;
 });
 </script>

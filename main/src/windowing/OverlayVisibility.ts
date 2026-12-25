@@ -6,6 +6,7 @@ import type { OverlayWindow } from "./OverlayWindow";
 export class OverlayVisibility {
   private timerId: NodeJS.Timeout | undefined;
   private isOverlayVisible = true;
+  private suppressAltHide = false;
 
   constructor(
     private server: ServerEvents,
@@ -14,6 +15,7 @@ export class OverlayVisibility {
   ) {
     uIOhook.on("keydown", (e) => {
       if (
+        !this.suppressAltHide &&
         e.altKey &&
         !e.shiftKey &&
         !e.ctrlKey &&
@@ -36,6 +38,13 @@ export class OverlayVisibility {
         this.makeVisible();
       }
     });
+  }
+
+  setSuppressAltHide(suppress: boolean) {
+    this.suppressAltHide = suppress;
+    if (suppress) {
+      this.makeVisible();
+    }
   }
 
   private makeVisible() {

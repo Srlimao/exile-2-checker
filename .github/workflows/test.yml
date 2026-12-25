@@ -5,35 +5,46 @@ on:
       - 'dev'
   pull_request:
     branches:
-    - master
-    - dev
+      - master
+      - dev
 
 jobs:
   lint-and-format:
-    name: Lint & Format
+    name: Lint & Version Check
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
-    - uses: actions/setup-node@v6
-      with:
-        node-version: 24
-    - uses: actions/setup-python@v6
-    - run: npm ci
-      working-directory: ./renderer
-    - run: npm ci
-      working-directory: ./main
-    - uses: pre-commit/action@v3.0.1
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check version consistency
+        run: python ./versionCheck.py
+      - run: npm ci
+        working-directory: ./renderer
+      - run: npm run check-types
+        working-directory: ./renderer
+      - run: npm run lint
+        working-directory: ./renderer
+      - run: npm ci
+        working-directory: ./main
+      - run: npm run check-types
+        working-directory: ./main
+      - run: npm run lint
+        working-directory: ./main
   test:
     name: Tests
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
-    - uses: actions/setup-node@v7
-      with:
-        node-version: 24
-    - run: npm ci
-      working-directory: ./renderer
-    - run: npm ci
-      working-directory: ./main
-    - run: npm run test
-      working-directory: ./renderer
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: ./renderer
+      - run: npm ci
+        working-directory: ./main
+      - run: npx vitest run
+        working-directory: ./renderer

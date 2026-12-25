@@ -24,6 +24,10 @@ export default defineComponent({
       type: Boolean,
       default: false,
     },
+    singleKey: {
+      type: Boolean,
+      default: false,
+    },
     required: {
       type: Boolean,
       default: false,
@@ -41,6 +45,36 @@ export default defineComponent({
         if (e.code === "Backspace") {
           if (!props.required) {
             ctx.emit("update:modelValue", null);
+          }
+          return;
+        }
+
+        if (props.singleKey) {
+          if (e.code === "AltLeft" || e.code === "AltRight") {
+            ctx.emit("update:modelValue", "Alt");
+            return;
+          }
+          if (e.code === "ControlLeft" || e.code === "ControlRight") {
+            ctx.emit("update:modelValue", "Ctrl");
+            return;
+          }
+          if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+            ctx.emit("update:modelValue", "Shift");
+            return;
+          }
+          let single = e.code;
+          if (single.startsWith("Key")) {
+            single = single.slice("Key".length);
+          } else if (single.startsWith("Digit")) {
+            single = single.slice("Digit".length);
+          } else if (e.key === "Cancel" && single === "Pause") {
+            single = "Cancel";
+          }
+          if (
+            (KeyToCode as Record<string, number>)[single] &&
+            single !== "F12"
+          ) {
+            ctx.emit("update:modelValue", single);
           }
           return;
         }

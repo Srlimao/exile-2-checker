@@ -8,6 +8,7 @@ import type { ItemCheckWidget } from "./item-check/widget";
 import type { ItemSearchWidget } from "./item-search/widget";
 import { registry as widgetRegistry } from "./overlay/widget-registry.js";
 import { LibraryWidget } from "./library/widget";
+import type { TriageScanWidget } from "./triage-scan/widget";
 
 const _config = shallowRef<Config | null>(null);
 let _lastSavedConfig: Config | null = null;
@@ -160,7 +161,7 @@ export interface Config {
 }
 
 export const defaultConfig = (): Config => ({
-  configVersion: 37,
+  configVersion: 42,
   overlayKey: "Shift + Space",
   overlayBackground: "rgba(129, 139, 149, 0.15)",
   overlayBackgroundClose: true,
@@ -712,6 +713,73 @@ function upgradeConfig(_config: Config): Config {
     config.configVersion = 37;
   }
 
+  if (config.configVersion < 38) {
+    if (!config.widgets.some((w) => w.wmType === "triage-scan")) {
+      const def = defaultConfig().widgets.find(
+        (w) => w.wmType === "triage-scan",
+      );
+      if (def) {
+        config.widgets.push({
+          ...def,
+          wmId: Math.max(0, ...config.widgets.map((_) => _.wmId)) + 1,
+        });
+      }
+    }
+
+    config.configVersion = 38;
+  }
+
+  if (config.configVersion < 39) {
+    const triage = config.widgets.find(
+      (w) => w.wmType === "triage-scan",
+    ) as TriageScanWidget | undefined;
+    if (triage) {
+      triage.gamepadAutoPoll ??= true;
+      triage.gamepadPollMs ??= 350;
+      triage.autoEnableInHideout ??= true;
+      triage.autoEnableInTown ??= false;
+      triage.badgePlacement ??= "auto";
+      triage.pinnedAnchor ??= "top-center";
+      triage.pinnedX ??= 50;
+      triage.pinnedY ??= 12;
+    }
+
+    config.configVersion = 39;
+  }
+
+  if (config.configVersion < 40) {
+    const triage = config.widgets.find(
+      (w) => w.wmType === "triage-scan",
+    ) as TriageScanWidget | undefined;
+    if (triage) {
+      triage.checkWaystones ??= true;
+    }
+
+    config.configVersion = 40;
+  }
+
+  if (config.configVersion < 41) {
+    const triage = config.widgets.find(
+      (w) => w.wmType === "triage-scan",
+    ) as TriageScanWidget | undefined;
+    if (triage && triage.holdKey === undefined) {
+      triage.holdKey = "Alt";
+    }
+
+    config.configVersion = 41;
+  }
+
+  if (config.configVersion < 42) {
+    const triage = config.widgets.find(
+      (w) => w.wmType === "triage-scan",
+    ) as TriageScanWidget | undefined;
+    if (triage) {
+      triage.showNinjaPrices ??= true;
+    }
+
+    config.configVersion = 42;
+  }
+
   /* eslint-enable */
 
   return config as unknown as Config;
@@ -799,6 +867,13 @@ function getConfigForHost(): HostConfig {
       keepModKeys: true,
     });
   }
+  const triageScan = AppConfig("triage-scan") as TriageScanWidget | undefined;
+  if (triageScan?.toggleKey) {
+    actions.push({
+      shortcut: triageScan.toggleKey,
+      action: { type: "toggle-triage-scan" },
+    });
+  }
   for (const command of config.commands) {
     if (command.hotkey) {
       actions.push({
@@ -873,5 +948,15 @@ function getConfigForHost(): HostConfig {
     libraryOutputPath: library.libraryOutputPath,
     initialDelay: priceCheck.initialDelay,
     hideOverlayOnBlur: config.hideOverlayOnBlur,
+    triageScan: {
+      holdKey: triageScan?.holdKey ?? null,
+      probeIntervalMs: triageScan?.probeIntervalMs ?? 180,
+      settleMs: triageScan?.settleMs ?? 100,
+      minMovePx: triageScan?.minMovePx ?? 14,
+      gamepadAutoPoll: triageScan?.gamepadAutoPoll ?? true,
+      gamepadPollMs: triageScan?.gamepadPollMs ?? 350,
+      autoEnableInHideout: triageScan?.autoEnableInHideout ?? true,
+      autoEnableInTown: triageScan?.autoEnableInTown ?? false,
+    },
   };
 }

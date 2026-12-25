@@ -165,6 +165,82 @@ function* _statPlaceholderGenerator(stat: string) {
     }
   }
 
+  // Pass 2: preserve leading '+' or '-' outside '#' for matchers like
+  // "Jogadores têm -#% ..." or "Grenade Skills have +# Cooldown Use".
+  const signedMatches: Array<{
+    sign: string;
+    roll: number;
+    rollStr: string;
+    decimal: boolean;
+    bounds?: { min: number; max: number };
+  }> = [];
+  const withSignedPlaceholders = stat
+    .replaceAll("()", "")
+    .replaceAll("(...)", "")
+    .replaceAll(
+      /(?<!\d|\))(?<sign>[+-])?(?<value>\d+(?:\.\d+)?)(?:\((?<min>.[^)-]*)(?:-(?<max>[^)]+))?\))?/gm,
+      (
+        _,
+        sign: string | undefined,
+        value: string,
+        min?: string,
+        max?: string,
+      ) => {
+        if (min != null && max == null) {
+          max = min;
+        }
+        const prefix = sign ?? "";
+        const captured: (typeof signedMatches)[number] = {
+          sign: prefix,
+          roll: Number(value),
+          rollStr: `${prefix}${value}`,
+          decimal:
+            value.includes(".") ||
+            min?.includes(".") ||
+            max?.includes(".") ||
+            false,
+          bounds: { min: Number(min), max: Number(max) },
+        };
+        signedMatches.push(captured);
+
+        if (
+          Number.isNaN(captured.bounds!.min) ||
+          Number.isNaN(captured.bounds!.max)
+        ) {
+          captured.bounds = undefined;
+          return min != null ? `${prefix}#(${min}-${max})` : `${prefix}#`;
+        } else {
+          return `${prefix}#`;
+        }
+      },
+    );
+
+  if (
+    signedMatches.some((m) => m.sign !== "") &&
+    signedMatches.length < PLACEHOLDER_MAP.length
+  ) {
+    for (const replacements of PLACEHOLDER_MAP[signedMatches.length]) {
+      let idx = -1;
+      const replaced = withSignedPlaceholders.replace(/[+-]?#/gm, () => {
+        idx += 1;
+        return replacements.includes(idx)
+          ? signedMatches[idx].rollStr
+          : `${signedMatches[idx].sign}#`;
+      });
+
+      yield {
+        stat: replaced,
+        values: signedMatches
+          .filter((_, idx) => !replacements.includes(idx))
+          .map(({ roll, bounds, decimal }) => ({
+            roll,
+            bounds: bounds ? { ...bounds } : undefined,
+            decimal,
+          })),
+      };
+    }
+  }
+
   // fallback to exact stat text, without any placeholders
   // N # -> max 0 #
   yield { stat, values: [] };
