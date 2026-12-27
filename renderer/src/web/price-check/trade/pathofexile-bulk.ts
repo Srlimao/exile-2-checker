@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 import { Host } from "@/web/background/IPC";
 import {
-  TradeResponse,
+  parseTradeResponse,
   Account,
   getTradeEndpoint,
   RATE_LIMIT_RULES,
@@ -88,12 +88,7 @@ async function requestTradeResultList(
     );
     adjustRateLimits(RATE_LIMIT_RULES.EXCHANGE, response.headers);
 
-    const _data = (await response.json()) as TradeResponse<SearchResult>;
-    if (_data.error) {
-      throw new Error(_data.error.message);
-    } else {
-      data = _data;
-    }
+    data = await parseTradeResponse<SearchResult>(response);
 
     cache.set<SearchResult>(
       [body, leagueId],

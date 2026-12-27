@@ -170,3 +170,45 @@ export function preventQueueCreation(
     );
   }
 }
+
+export async function parseTradeResponse<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    if (
+      response.status === 401 ||
+      response.status === 403 ||
+      response.status === 503 ||
+      /cloudflare|just a moment|attention required|cf-browser-verification/i.test(
+        text,
+      )
+    ) {
+      throw new Error(
+        `Blocked by Cloudflare or sign-in required (HTTP ${response.status}). Click "Browser" to verify/sign in, then click "Retry".`,
+      );
+    }
+    throw new Error(
+      `Unexpected response from trade site (HTTP ${response.status}). Click "Browser" to check, then click "Retry".`,
+    );
+  }
+
+  const data = parsed as TradeResponse<T>;
+  if (data && typeof data === "object" && "error" in data && data.error) {
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(
+        `${data.error.message}. Click "Browser" to verify/sign in, then click "Retry".`,
+      );
+    }
+    throw new Error(data.error.message);
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `Trade API error (HTTP ${response.status}). Click "Browser" to verify/sign in, then click "Retry".`,
+    );
+  }
+
+  return data as T;
+}

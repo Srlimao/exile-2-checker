@@ -11,7 +11,7 @@ import { setProperty as propSet } from "dot-prop";
 import { DateTime } from "luxon";
 import { Host } from "@/web/background/IPC";
 import {
-  TradeResponse,
+  parseTradeResponse,
   Account,
   getTradeEndpoint,
   adjustRateLimits,
@@ -1319,12 +1319,7 @@ export async function requestTradeResultList(
     );
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, response.headers);
 
-    const _data = (await response.json()) as TradeResponse<SearchResult>;
-    if (_data.error) {
-      throw new Error(_data.error.message);
-    } else {
-      data = _data;
-    }
+    data = await parseTradeResponse<SearchResult>(response);
 
     cache.set<SearchResult>(
       [body, leagueId],
@@ -1355,14 +1350,10 @@ export async function requestResults(
     );
     adjustRateLimits(RATE_LIMIT_RULES.FETCH, response.headers);
 
-    const _data = (await response.json()) as TradeResponse<{
+    const _data = await parseTradeResponse<{
       result: Array<FetchResult | null>;
-    }>;
-    if (_data.error) {
-      throw new Error(_data.error.message);
-    } else {
-      data = _data.result.filter((res) => res != null);
-    }
+    }>(response);
+    data = _data.result.filter((res) => res != null);
 
     cache.set<FetchResult[]>(
       resultIds,

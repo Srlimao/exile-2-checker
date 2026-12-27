@@ -63,13 +63,7 @@ export const useLeagues = createGlobalState(() => {
         (league) => league.id === selectedId.value,
       );
       if (!leagueIsAlive && !isPrivateLeague(selectedId.value ?? "")) {
-        if (tradeLeagues.value.length > 2) {
-          const TMP_CHALLENGE = 2;
-          selectedId.value = tradeLeagues.value[TMP_CHALLENGE].id;
-        } else {
-          const STANDARD = 0;
-          selectedId.value = tradeLeagues.value[STANDARD].id;
-        }
+        selectedId.value = selectDefaultLeague(tradeLeagues.value);
       }
     } catch (e) {
       error.value = (e as Error).message;
@@ -87,6 +81,23 @@ export const useLeagues = createGlobalState(() => {
     load,
   };
 });
+
+export function selectDefaultLeague(
+  leagues: readonly Pick<League, "id">[],
+): string | undefined {
+  const challenge = leagues.find(
+    (league) =>
+      league.id !== "Standard" &&
+      league.id !== "Hardcore" &&
+      !/^(hc|hardcore)\b/i.test(league.id) &&
+      !isPrivateLeague(league.id) &&
+      !/\bssf\b/i.test(league.id),
+  );
+  if (challenge) return challenge.id;
+
+  const standard = leagues.find((league) => league.id === "Standard");
+  return standard?.id ?? leagues[0]?.id;
+}
 
 function isPrivateLeague(id: string) {
   if (id.includes("Ruthless")) {

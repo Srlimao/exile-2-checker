@@ -273,7 +273,7 @@ export default defineComponent({
       showSeller: computed(() => widget.value.showSeller),
       makeTradeLink,
       openTradeLink() {
-        if (widget.value.builtinBrowser && Host.isElectron) {
+        if (Host.isElectron) {
           showBrowser(makeTradeLink(["mirror"]));
         } else {
           window.open(makeTradeLink(["mirror"]));
