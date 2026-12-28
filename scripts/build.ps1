@@ -20,8 +20,8 @@ try {
   }
 
   if (-not $SkipTests) {
-    Write-Host "`n[2/4] Renderer tests (Parser + Quick Triage)..." -ForegroundColor Yellow
-    npx vitest run specs/Parser/ src/web/triage-scan/
+    Write-Host "`n[2/4] Renderer tests (Parser + Quick Triage + Map Check)..." -ForegroundColor Yellow
+    npx vitest run specs/Parser/ src/web/triage-scan/ src/web/map-check/
     if ($LASTEXITCODE -ne 0) { throw "Renderer tests failed (exit $LASTEXITCODE)." }
   }
 

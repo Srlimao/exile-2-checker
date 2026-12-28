@@ -265,7 +265,7 @@ export default {
         showNinjaPrices: true,
         gamepadAutoPoll: true,
         gamepadPollMs: 350,
-        autoEnableInHideout: true,
+        autoEnableInHideout: false,
         autoEnableInTown: false,
         badgePlacement: "auto",
         pinnedAnchor: "top-center",

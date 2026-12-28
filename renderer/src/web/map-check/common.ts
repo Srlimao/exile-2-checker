@@ -1,9 +1,36 @@
 import { STAT_BY_MATCH_STR } from "@/assets/data";
 
+export interface WaystoneRegexOptions {
+  excludeDanger: boolean;
+  excludeWarning: boolean;
+  goodMode: "off" | "any" | "all";
+  invertMatch: boolean;
+  compact: boolean;
+  minTier: number | null;
+  maxTier: number | null;
+  minRevives: number | null;
+  corrupted: "any" | "uncorrupted" | "corrupted";
+}
+
+export function defaultWaystoneRegexOptions(): WaystoneRegexOptions {
+  return {
+    excludeDanger: true,
+    excludeWarning: true,
+    goodMode: "off",
+    invertMatch: false,
+    compact: false,
+    minTier: null,
+    maxTier: null,
+    minRevives: null,
+    corrupted: "any",
+  };
+}
+
 export interface MapCheckConfig {
   profile: number;
   showNewStats: boolean;
   selectedStats: MapCheckStat[];
+  regex?: WaystoneRegexOptions;
 }
 
 export interface MapCheckStat {

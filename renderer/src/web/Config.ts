@@ -9,6 +9,7 @@ import type { ItemSearchWidget } from "./item-search/widget";
 import { registry as widgetRegistry } from "./overlay/widget-registry.js";
 import { LibraryWidget } from "./library/widget";
 import type { TriageScanWidget } from "./triage-scan/widget";
+import { defaultWaystoneRegexOptions } from "./map-check/common";
 
 const _config = shallowRef<Config | null>(null);
 let _lastSavedConfig: Config | null = null;
@@ -161,7 +162,7 @@ export interface Config {
 }
 
 export const defaultConfig = (): Config => ({
-  configVersion: 42,
+  configVersion: 43,
   overlayKey: "Shift + Space",
   overlayBackground: "rgba(129, 139, 149, 0.15)",
   overlayBackgroundClose: true,
@@ -736,7 +737,7 @@ function upgradeConfig(_config: Config): Config {
     if (triage) {
       triage.gamepadAutoPoll ??= true;
       triage.gamepadPollMs ??= 350;
-      triage.autoEnableInHideout ??= true;
+      triage.autoEnableInHideout ??= false;
       triage.autoEnableInTown ??= false;
       triage.badgePlacement ??= "auto";
       triage.pinnedAnchor ??= "top-center";
@@ -778,6 +779,20 @@ function upgradeConfig(_config: Config): Config {
     }
 
     config.configVersion = 42;
+  }
+
+  if (config.configVersion < 43) {
+    const itemCheck = config.widgets.find(
+      (w) => w.wmType === "item-check",
+    ) as ItemCheckWidget | undefined;
+    if (itemCheck?.maps) {
+      itemCheck.maps.regex = {
+        ...defaultWaystoneRegexOptions(),
+        ...itemCheck.maps.regex,
+      };
+    }
+
+    config.configVersion = 43;
   }
 
   /* eslint-enable */
@@ -955,7 +970,7 @@ function getConfigForHost(): HostConfig {
       minMovePx: triageScan?.minMovePx ?? 14,
       gamepadAutoPoll: triageScan?.gamepadAutoPoll ?? true,
       gamepadPollMs: triageScan?.gamepadPollMs ?? 350,
-      autoEnableInHideout: triageScan?.autoEnableInHideout ?? true,
+      autoEnableInHideout: triageScan?.autoEnableInHideout ?? false,
       autoEnableInTown: triageScan?.autoEnableInTown ?? false,
     },
   };

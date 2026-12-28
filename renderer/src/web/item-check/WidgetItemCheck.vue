@@ -15,6 +15,7 @@
 <script lang="ts">
 import type { WidgetSpec } from "../overlay/interfaces";
 import type { ItemCheckWidget } from "./widget.js";
+import { defaultWaystoneRegexOptions } from "../map-check/common.js";
 
 export default {
   widget: {
@@ -51,6 +52,7 @@ export default {
             },
             { matcher: "Area contains two Unique Bosses", decision: "g--" },
           ],
+          regex: defaultWaystoneRegexOptions(),
         },
       };
     },

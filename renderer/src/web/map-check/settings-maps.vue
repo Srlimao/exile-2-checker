@@ -1,18 +1,35 @@
 <template>
   <div class="flex h-full flex-col overflow-hidden">
-    <div class="flex p-1">
+    <div class="flex flex-wrap items-center gap-2 p-1">
       <input
         :placeholder="t('Search') + '...'"
         v-model="search"
         class="rounded bg-gray-900 px-1"
       />
-      <UiToggle v-model="onlySelected" class="mx-2">{{
+      <UiToggle v-model="onlySelected" class="mx-1">{{
         t(":search_selected")
       }}</UiToggle>
-      <UiToggle v-model="showNewStats" class="ml-12">{{
+      <UiToggle v-model="showNewStats" class="ml-auto">{{
         t(":new_mods_icon")
       }}</UiToggle>
+      <div class="flex items-center gap-1 pl-2">
+        <span class="text-xs text-gray-400">{{ t(":profile") }}</span>
+        <button
+          v-for="p in profiles"
+          :key="p.num"
+          @click="widget.maps.profile = p.num"
+          class="w-6 rounded px-1 py-0.5 text-xs leading-none"
+          :class="
+            widget.maps.profile === p.num
+              ? 'border border-gray-500 bg-gray-700 text-white'
+              : 'bg-gray-900 text-gray-400 hover:text-gray-200'
+          "
+        >
+          {{ p.label }}
+        </button>
+      </div>
     </div>
+    <WaystoneRegexPanel :config="config" :maps="widget.maps" />
     <div class="flex items-baseline py-1 shadow">
       <div class="flex-1 px-2 leading-none">
         {{ t(":search_stat_col", [filteredStats.length]) }}
@@ -27,7 +44,7 @@
       </div>
     </div>
     <VirtualScroll
-      class="flex-1"
+      class="min-h-0 flex-1"
       style="overflow-y: scroll"
       :items="filteredStats"
       :item-height="2 * fontSize"
@@ -101,6 +118,7 @@ import type { ItemCheckWidget } from "../item-check/widget.js";
 import UiToggle from "@/web/ui/UiToggle.vue";
 import VirtualScroll from "@/web/ui/VirtualScroll.vue";
 import SettingsMatcherEntry from "./SettingsMatcherEntry.vue";
+import WaystoneRegexPanel from "./WaystoneRegexPanel.vue";
 
 const props = defineProps(configProp());
 
@@ -146,6 +164,11 @@ const filteredStats = computed<StatMatcher[]>(() => {
 
 const selectedStats = computed(() => widget.value.maps.selectedStats);
 const profile = computed(() => widget.value.maps.profile);
+const profiles = [
+  { num: 1, label: "I" },
+  { num: 2, label: "II" },
+  { num: 3, label: "III" },
+];
 const fontSize = computed(() => props.config.fontSize);
 const showNewStats = configModelValue(() => widget.value.maps, "showNewStats");
 const { t } = useI18nNs("map_check");

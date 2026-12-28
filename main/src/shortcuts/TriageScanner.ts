@@ -42,7 +42,7 @@ export class TriageScanner {
   private minMovePx = 14;
   private gamepadAutoPoll = true;
   private gamepadPollMs = 350;
-  private autoEnableInHideout = true;
+  private autoEnableInHideout = false;
   private autoEnableInTown = false;
 
   private hideoutWatcher: HideoutWatcher;
